@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 const LandingPage = () => {
   return (
@@ -12,8 +11,6 @@ const LandingPage = () => {
         
         <div className='hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600'>
           <a href="#features" className='hover:text-[#4F46E5] transition-colors'>Features</a>
-          <a href="#analytics" className='hover:text-[#4F46E5] transition-colors'>Analytics</a>
-          <a href="#pricing" className='hover:text-[#4F46E5] transition-colors'>Pricing</a>
         </div>
 
         <div className='flex items-center gap-4 text-sm font-semibold'>
@@ -36,21 +33,21 @@ const LandingPage = () => {
         <div className='flex flex-col text-left max-w-xl'>
         
           <h1 className='text-5xl md:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.1]'>
-            Master your capital with <span className='text-[#4F46E5]'>precision.</span>
+            Make sense of your money with <span className='text-[#4F46E5]'>clarity.</span>
           </h1>
           <p className='text-slate-500 mt-6 text-base md:text-lg leading-relaxed'>
-            Securely manage your assets, analyze volatile market trends, and build your financial legacy with FinanceFlow's modern, institutional-grade portfolio engine.
+            Keep your income and expenses in one place, understand your spending, and make everyday money decisions with confidence.
           </p>
           <div className='flex flex-col sm:flex-row items-center gap-4 mt-8'>
             <Link to={'/signup'} className='w-full sm:w-auto text-center py-3.5 px-6 bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-indigo-600/10 active:scale-[0.99]'>
             Start Free Account
             </Link>
              
-            <a href="#demo" className='w-full sm:w-auto text-center py-3.5 px-6 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2'>
+            <a href="#features" className='w-full sm:w-auto text-center py-3.5 px-6 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2'>
               <svg className="w-4 h-4 text-slate-400" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M8 5v14l11-7z"/>
               </svg>
-              Watch Product Demo
+              Explore features
             </a>
           </div>
         </div>
@@ -66,21 +63,21 @@ const LandingPage = () => {
             
            
 
-            <h3 className='text-2xl font-bold tracking-tight'>Live Portfolio Dashboard</h3>
-            <p className='text-[#DAD7FF]/70 text-xs mt-2 max-w-xs mx-auto'>Real-time visualization engine connected to global institutional nodes.</p>
+            <h3 className='text-2xl font-bold tracking-tight'>A clearer money picture</h3>
+            <p className='text-[#DAD7FF]/70 text-xs mt-2 max-w-xs mx-auto'>A sample of the simple overview you get after recording transactions.</p>
 
             {/* Micro Dashboard Card */}
             <div className="w-full bg-white/10 border border-white/20 rounded-2xl p-5 shadow-xl text-white flex flex-col justify-between h-56 mt-8 backdrop-blur-sm">
               <div className="flex justify-between items-start">
                 <div className="flex flex-col text-left">
-                  <p className="text-[#DAD7FF]/60 text-[10px] font-bold tracking-wider uppercase">Total Portfolio</p>
-                  <p className="text-xl font-bold mt-0.5">$482,921.40</p>
+                  <p className="text-[#DAD7FF]/60 text-[10px] font-bold tracking-wider uppercase">Example balance</p>
+                  <p className="text-xl font-bold mt-0.5">$2,480.00</p>
                 </div>
                 <div className="bg-[#6CF8BB]/20 px-2.5 py-1 rounded-full flex items-center gap-1">
                   <svg className="w-3 h-3 text-[#6FFBBE]" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                   </svg>
-                  <span className="text-[#6FFBBE] text-[11px] font-bold font-mono">+12.4%</span>
+                  <span className="text-[#6FFBBE] text-[11px] font-bold font-mono">SAMPLE</span>
                 </div>
               </div>
 
@@ -99,16 +96,16 @@ const LandingPage = () => {
 
       {/* 3. SOCIAL TRUST METRICS BAR */}
       <section className='border-y border-slate-200/60 bg-white py-8 px-8 flex flex-wrap justify-center items-center gap-x-16 gap-y-6 text-slate-400 font-semibold text-sm tracking-widest uppercase'>
-        <div>• TRUSTED BY 40,000+ MANAGERS</div>
-        <div>• $2.4B ASSETS TRACKED</div>
-        <div>• ISO-27001 COMPLIANT</div>
+        <div>• Income and expense tracking</div>
+        <div>• Searchable transaction history</div>
+        <div>• Personal spending summaries</div>
       </section>
 
       {/* 4. VALUE PROPOSITION FEATURES SECTION */}
       <section id="features" className='py-24 px-8 lg:px-16 max-w-7xl mx-auto text-center'>
         <div className='max-w-xl mx-auto'>
-          <h2 className='text-xs font-bold text-[#4F46E5] tracking-widest uppercase'>Engineered for Scaling</h2>
-          <p className='text-3xl font-bold tracking-tight text-slate-900 mt-2 sm:text-4xl'>Everything your legacy requires.</p>
+          <h2 className='text-xs font-bold text-[#4F46E5] tracking-widest uppercase'>Simple personal finance</h2>
+          <p className='text-3xl font-bold tracking-tight text-slate-900 mt-2 sm:text-4xl'>Know where your money goes.</p>
         </div>
 
         <div className='grid sm:grid-cols-2 lg:grid-cols-3 gap-8 mt-16 text-left'>
@@ -120,8 +117,8 @@ const LandingPage = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
             </div>
-            <h3 className='font-bold text-slate-900 text-lg'>Military-Grade Guardrails</h3>
-            <p className='text-sm text-slate-500 leading-relaxed'>End-to-end zero-knowledge asymmetric data encryption protocols running seamlessly across decentralized server networks.</p>
+            <h3 className='font-bold text-slate-900 text-lg'>Your own finance workspace</h3>
+            <p className='text-sm text-slate-500 leading-relaxed'>Create a private account and keep your recorded transactions tied to your profile.</p>
           </div>
 
           {/* Card Item 2 */}
@@ -131,8 +128,8 @@ const LandingPage = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
               </svg>
             </div>
-            <h3 className='font-bold text-slate-900 text-lg'>Predictive Market Analysis</h3>
-            <p className='text-sm text-slate-500 leading-relaxed'>Utilize machine learning trend vectors to identify changing market dynamics before fluctuations trigger stop-losses.</p>
+            <h3 className='font-bold text-slate-900 text-lg'>Useful spending summaries</h3>
+            <p className='text-sm text-slate-500 leading-relaxed'>See how your expenses break down by category and spot your biggest spending areas.</p>
           </div>
 
           {/* Card Item 3 */}
@@ -142,8 +139,8 @@ const LandingPage = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
             </div>
-            <h3 className='font-bold text-slate-900 text-lg'>Asynchronous Sync Engines</h3>
-            <p className='text-sm text-slate-500 leading-relaxed'>Instant cross-border wallet processing engine synchronizes every linked account node at low execution latency.</p>
+            <h3 className='font-bold text-slate-900 text-lg'>Quick transaction tracking</h3>
+            <p className='text-sm text-slate-500 leading-relaxed'>Add income or expenses, search your history, and keep your balance up to date.</p>
           </div>
 
         </div>

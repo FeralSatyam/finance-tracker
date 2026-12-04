@@ -1,99 +1,58 @@
-# Kosh - AI Powered Personal Finance & Trading
+# Kosh — Personal Finance Tracker
 
+Kosh is a simple personal-finance tracker. Create an account, record income and expenses, review your balance, search transactions, and view spending summaries by category. Insights are calculated from the transactions you enter; Kosh does not connect to banks, provide investment advice, or execute trades.
 
-## 📊 About The Project
+## Run locally
 
-**Kosh** is an intelligent personal finance management and trading assistant that leverages artificial intelligence to help users make smarter financial decisions. The name "Kosh" draws from the Sanskrit word for "treasure" or "wealth," reflecting the platform's mission to help users build and protect their financial legacy.
+Requirements: Node.js 20.19+ (or 22.12+) and a MongoDB instance, local or hosted.
 
-### 🎯 Problem Statement
+1. Configure the API in a terminal:
 
-Managing personal finances across multiple accounts, tracking expenses, and making informed investment decisions is challenging. Many people struggle with:
+   ```bash
+   cd backend
+   npm ci
+   cp -n .env.example .env
+   ```
 
-- Tracking where their money goes
-- Creating and sticking to budgets
-- Making informed investment decisions
-- Understanding complex financial data
-- Identifying spending patterns and anomalies
+   Update `MONGO_URI` if your database is not at the local default, and replace `JWT_SECRET` with a long random value.
+   Set `GEMINI_API` to your Gemini API key to enable AI-generated spending insights. The insights page sends category and monthly totals (not transaction descriptions) to Gemini only when you choose to generate insights.
 
-### 💡 Solution
+2. Start the API:
 
-Kosh solves these problems by providing:
+   ```bash
+   cd backend
+   npm run dev
+   ```
 
-- **Unified Dashboard** - All your financial data in one place
-- **AI-Powered Insights** - Smart analysis of your spending patterns
-- **Transaction Categorization** - Automatic categorization of expenses
-- **Investment Tracking** - Monitor your portfolio performance
-- **Budget Management** - Set and track financial goals
-- **Security** - Enterprise-grade authentication and data protection
+   The API listens on `http://localhost:5000`. `GET /api/health` is its health check.
 
-## ✨ Core Features
+3. In another terminal, start the frontend:
 
-### 1. User Authentication & Profile Management
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
 
-- **Secure Registration** - Password hashing with bcrypt
-- **JWT Authentication** - Token-based secure access
-- **Profile Management** - Update user details and preferences
-- **Session Management** - Automatic logout on inactivity
+   Open the Vite URL shown in the terminal (normally `http://localhost:5173`). Vite proxies `/api` requests to the local API. For a deployed frontend, set `VITE_API_URL` to the API base URL including `/api`, and set the API's `FRONTEND_URL` to the deployed frontend origin.
 
-### 2. Intelligent Dashboard
+MongoDB stores user accounts and transactions. Passwords are hashed, and transaction endpoints require a JWT bearer token. The Gemini key is read only by the backend and is never exposed to the browser. When you select **Generate insights**, Kosh sends Gemini aggregated category/month totals from your 100 most recent transactions, not descriptions.
 
-- **Real-time Stats** - Balance, income, expenses, savings
-- **Visual Analytics** - Charts and graphs for financial data
-- **Recent Transactions** - Quick view of latest activity
-- **Quick Actions** - One-click access to common tasks
+Run backend unit tests with `cd backend && npm test`.
 
-### 3. Transaction Management
+## Features
 
-- **CRUD Operations** - Create, read, update, delete transactions
-- **Category Management** - Organize transactions by categories
-- **Date Filtering** - Filter transactions by date range
-- **Amount Tracking** - Track income and expenses separately
-- **Search & Filter** - Find transactions quickly
+- Account registration and login
+- Dashboard totals and recent transactions
+- Add income and expense transactions
+- Search and filter transaction history
+- Edit or delete transactions
+- Spending-by-category summary and simple observations
+- Optional Gemini-generated spending observations and general budgeting ideas
 
-### 4. AI-Powered Features
+The app currently provides a simple financial record, not investment tracking, market data, trading, or professional financial advice.
 
-- **Smart Categorization** - AI automatically categorizes transactions
-- **Spending Pattern Analysis** - Identify trends in spending habits
-- **Anomaly Detection** - Flag unusual transactions
-- **Budget Recommendations** - AI suggests optimal budgets
-- **Financial Insights** - Natural language insights about your finances
+## Technology
 
-### 5. Investment & Trading
-
-- **Portfolio Tracking** - Monitor stocks, crypto, and other assets
-- **Performance Analytics** - Track returns and performance
-- **Risk Assessment** - AI-powered risk analysis
-- **Market Insights** - Real-time market data integration
-- **Trading Signals** - AI-generated buy/sell recommendations
-
-## 🔧 Tech Stack
-
-### Frontend Architecture
-
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| React | 18+ | UI Framework |
-| React Router DOM | 6 | Client-side routing |
-| Tailwind CSS | 3 | Styling and UI components |
-| Axios | Latest | HTTP client |
-| Vite | Latest | Build tool and development server |
-
-### Backend Architecture
-
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| Node.js | 20+ | JavaScript runtime |
-| Express.js | 4 | Web framework |
-| MongoDB | 7+ | Primary database |
-| Mongoose | 7+ | ODM for MongoDB |
-| JSON Web Tokens | Latest | Authentication |
-| bcryptjs | Latest | Password hashing |
-
-### AI & ML Integration
-
-- **OpenAI GPT-4** - Natural language processing
-- **Google Cloud AI** - Advanced categorization
-- **Hugging Face** - Open-source ML models
-- **TensorFlow.js** - On-device ML (coming soon)
-
-
+- Frontend: React, Vite, Tailwind CSS, Axios
+- Backend: Node.js, Express, MongoDB, Mongoose, JWT, bcrypt

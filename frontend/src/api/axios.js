@@ -1,14 +1,11 @@
 import axios from "axios";
 
-const API_URL = `${import.meta.env.VITE_BACKEND_URL}/api`;
-
 const api = axios.create({
-    baseURL: API_URL,
+    baseURL: import.meta.env.VITE_API_URL || '/api',
     headers: {
-        "Content-Type": 'application/json'
+        'Content-Type': 'application/json'
     }
 });
-// console.log("HEhh")
 
 api.interceptors.request.use(
     (config) => {
@@ -17,21 +14,20 @@ api.interceptors.request.use(
             config.headers.Authorization = `Bearer ${token}`;
         }
         return config;
-
-    },
-    (error) => Promise.reject(error)
+    }
 );
 
-api.interceptors.request.use(
-    (responce) => responce,
+api.interceptors.response.use(
+    (response) => response,
     (error) => {
-        if (error.responce?.status === 401){
+        if (error.response?.status === 401 &&
+            !['/users/login', '/users/register'].includes(error.config?.url)) {
             localStorage.removeItem('token');
             localStorage.removeItem('user');
-            window.location.href('/login');
+            window.location.assign('/login');
         }
         return Promise.reject(error);
     }
-)
+);
 
 export default api;

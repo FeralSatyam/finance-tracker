@@ -1,45 +1,60 @@
-// frontend/src/pages/TransactionsPage.jsx
-import React, { useState, useEffect } from 'react';
-import { Link, resolvePath, useNavigate } from 'react-router-dom';
-import { getTransaction } from '../api/transactions';
-
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import TransactionModal from '../components/TransactionModal.jsx';
+import { createTransaction, deleteTransaction, getTransaction, updateTransaction } from '../api/transactions.js';
 
 const TransactionsPage = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      localStorage.removeItem('user');
+      return null;
+    }
+  });
+  const [transactions, setTransactions] = useState([]);
   const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalType, setModalType] = useState('expense');
+  const [editingTransaction, setEditingTransaction] = useState(null);
+
+  const loadTransactions = async () => {
+    try {
+      const response = await getTransaction();
+      setTransactions(response.transactions || []);
+      setError('');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not load transactions. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
+    if (!localStorage.getItem('token')) {
       navigate('/login');
       return;
     }
-
-    const userData = localStorage.getItem('user');
-    if (userData) {
-      try {
-        setUser(JSON.parse(userData));
-      } catch (error) {
-        console.error("Error parsing user data", error);
-      }
-    }
-
-    const getTransactionData = async () => {
-      const response = await getTransaction();
-      // console.log("Transaction page category: ", response)
-      setTransactions(response.transactions);
-      // console.log("GetTrannsactiondata response", response.transactions)
-    }
-    
-
-    setLoading(false);
-
-    getTransactionData();
+    getTransaction()
+      .then((response) => setTransactions(response.transactions || []))
+      .catch((requestError) => {
+        setError(requestError.response?.data?.message || 'Could not load transactions. Please try again.');
+      })
+      .finally(() => setLoading(false));
   }, [navigate]);
+
+  const filteredTransactions = useMemo(() => transactions.filter((transaction) => {
+    const matchesType = filter === 'all' || transaction.type === filter;
+    const query = searchTerm.trim().toLowerCase();
+    const matchesSearch = !query ||
+      transaction.description?.toLowerCase().includes(query) ||
+      transaction.category?.toLowerCase().includes(query);
+    return matchesType && matchesSearch;
+  }), [filter, searchTerm, transactions]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -47,190 +62,118 @@ const TransactionsPage = () => {
     navigate('/login');
   };
 
+  const openModal = (type) => {
+    setEditingTransaction(null);
+    setModalType(type);
+    setIsModalOpen(true);
+  };
 
-  const filteredTransactions = transactions.filter(t => {
-    if (filter === 'income') return t.type === 'income';
-    if (filter === 'expense') return t.type === 'expense';
-    return true;
-  }).filter(t => 
-    t.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    t.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleSave = async (data) => {
+    if (editingTransaction) {
+      await updateTransaction(editingTransaction._id, data);
+    } else {
+      await createTransaction(data);
+    }
+    await loadTransactions();
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this transaction? This cannot be undone.')) return;
+    try {
+      await deleteTransaction(id);
+      setTransactions((current) => current.filter((transaction) => transaction._id !== id));
+      setError('');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not delete this transaction.');
+    }
+  };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#FAFAFA] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-[#4F46E5] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <div className="text-[#4F46E5] text-lg">Loading transactions...</div>
-        </div>
-      </div>
-    );
+    return <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-indigo-600">Loading transactions...</div>;
   }
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200/80 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-[#4F46E5] rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-sm">K</span>
-              </div>
-              <span className="text-lg font-bold text-slate-900">Kosh</span>
-            </div>
-
-            <nav className="hidden md:flex items-center gap-8">
-              <Link to="/dashboard" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                Dashboard
-              </Link>
-              <Link to="/transactions" className="text-sm font-medium text-[#4F46E5] border-b-2 border-[#4F46E5] pb-1">
-                Transactions
-              </Link>
-              <Link to="/insights" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                Insights
-              </Link>
-              <Link to="/settings" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                Settings
-              </Link>
-            </nav>
-
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-[#4F46E5]/10 rounded-full flex items-center justify-center">
-                  <span className="text-[#4F46E5] font-semibold text-sm">
-                    {user?.username?.charAt(0).toUpperCase() || 'U'}
-                  </span>
-                </div>
-                <span className="hidden sm:block text-sm font-medium text-slate-700">
-                  {user?.username || 'User'}
-                </span>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="text-sm text-slate-500 hover:text-slate-700 transition-colors"
-              >
-                Logout
-              </button>
-            </div>
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link to="/dashboard" className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">K</span>
+            Kosh
+          </Link>
+          <nav className="hidden items-center gap-8 md:flex">
+            {[['Dashboard', '/dashboard'], ['Transactions', '/transactions'], ['Insights', '/insights'], ['Settings', '/settings']].map(([label, path]) => (
+              <Link key={path} to={path} className={`text-sm font-medium ${path === '/transactions' ? 'text-indigo-600' : 'text-slate-600 hover:text-slate-900'}`}>{label}</Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm font-medium text-slate-700 sm:block">{user?.username || 'Account'}</span>
+            <button type="button" onClick={handleLogout} className="text-sm text-slate-500 hover:text-slate-800">Log out</button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Transactions</h1>
-            <p className="text-slate-500 mt-1">View and manage all your financial transactions.</p>
+            <p className="mt-1 text-slate-500">A clear view of your income and spending.</p>
           </div>
-          {/* <button className="bg-[#4F46E5] text-white px-6 py-2.5 rounded-xl text-sm font-medium hover:bg-[#4338CA] transition-all shadow-sm flex items-center gap-2 whitespace-nowrap">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            Add Transaction
-          </button> */}
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white rounded-xl shadow-sm p-4 border border-slate-100 mb-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <svg className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <input
-                  type="text"
-                  placeholder="Search transactions..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/10 transition-all"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setFilter('all')}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                  filter === 'all' 
-                    ? 'bg-[#4F46E5] text-white' 
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setFilter('income')}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                  filter === 'income' 
-                    ? 'bg-emerald-600 text-white' 
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Income
-              </button>
-              <button
-                onClick={() => setFilter('expense')}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                  filter === 'expense' 
-                    ? 'bg-rose-600 text-white' 
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Expense
-              </button>
-            </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => openModal('income')} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Add income</button>
+            <button type="button" onClick={() => openModal('expense')} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Add expense</button>
           </div>
         </div>
 
-        {/* Transactions List */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+        {error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+
+        <section className="mb-5 flex flex-col gap-3 rounded-xl border border-slate-100 bg-white p-4 sm:flex-row">
+          <input
+            type="search"
+            placeholder="Search descriptions or categories..."
+            aria-label="Search transactions"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
+          />
+          <div className="flex gap-2">
+            {['all', 'income', 'expense'].map((type) => (
+              <button key={type} type="button" onClick={() => setFilter(type)} className={`rounded-lg px-4 py-2 text-sm font-medium capitalize ${filter === type ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                {type}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-slate-50 border-b border-slate-100">
+            <table className="w-full min-w-[640px]">
+              <thead className="border-b border-slate-100 bg-slate-50">
                 <tr>
-                  <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-6 py-3">Category</th>
-                  <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-6 py-3">Description</th>
-                  <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-6 py-3">Date</th>
-                  <th className="text-right text-xs font-medium text-slate-500 uppercase tracking-wider px-6 py-3">Amount</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Description</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Category</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Date</th>
+                  <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</th>
+                  <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTransactions.map((transaction) => (
-                  <tr key={transaction.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                          transaction.type === 'income' ? 'bg-emerald-50' : 'bg-rose-50'
-                        }`}>
-                          {transaction.type === 'income' ? (
-                            <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                            </svg>
-                          ) : (
-                            <svg className="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" />
-                            </svg>
-                          )}
-                        </div>
-                        <span className="text-sm font-medium text-slate-900">{transaction.category}</span>
+                  <tr key={transaction._id} className="hover:bg-slate-50">
+                    <td className="px-5 py-4 text-sm font-medium text-slate-900">{transaction.description}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{transaction.category}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{new Date(transaction.date).toLocaleDateString()}</td>
+                    <td className={`px-5 py-4 text-right text-sm font-semibold ${transaction.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {transaction.type === 'income' ? '+' : '-'}${Number(transaction.amount).toFixed(2)}
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <div className="flex justify-end gap-3">
+                        <button type="button" onClick={() => {
+                          setEditingTransaction(transaction);
+                          setModalType(transaction.type);
+                          setIsModalOpen(true);
+                        }} className="text-sm font-medium text-indigo-600 hover:text-indigo-800">Edit</button>
+                        <button type="button" onClick={() => handleDelete(transaction._id)} className="text-sm font-medium text-slate-400 hover:text-rose-600">Delete</button>
                       </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-slate-600">{transaction.description}</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-slate-600">{new Date(transaction.date).toLocaleDateString()}</span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <span className={`text-sm font-semibold ${
-                        transaction.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
-                      }`}>
-                        {transaction.type === 'income' ? '+' : '-'}${transaction.amount.toFixed(2)}
-                      </span>
                     </td>
                   </tr>
                 ))}
@@ -238,12 +181,24 @@ const TransactionsPage = () => {
             </table>
           </div>
           {filteredTransactions.length === 0 && (
-            <div className="text-center py-12">
-              <div className="text-slate-400 text-sm">No transactions found</div>
-            </div>
+            <p className="px-6 py-12 text-center text-sm text-slate-500">
+              {transactions.length ? 'No transactions match your search.' : 'No transactions yet. Add your first income or expense.'}
+            </p>
           )}
-        </div>
+        </section>
       </main>
+
+      <TransactionModal
+        key={`${isModalOpen}-${modalType}-${editingTransaction?._id || 'new'}`}
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingTransaction(null);
+        }}
+        onSubmit={handleSave}
+        type={modalType}
+        initialData={editingTransaction}
+      />
     </div>
   );
 };

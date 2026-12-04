@@ -6,49 +6,36 @@ const generateToken = (userId) => {
     return jwt.sign(
         {userId},
         process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRES_IN }
+        { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     )
 }
 
 export const loginUser = async (req, res) => {
     try{
-        
-        const { email, password } = req.body;
-
-        console.log("Data comming to backend");
+        const email = req.body.email?.trim().toLowerCase();
+        const { password } = req.body;
         
         if (!email || !password){
-            return res.status(400).json({message: 'All fields required!'})
+            return res.status(400).json({message: 'Email and password are required'});
         }
 
         const findUser = await User.findOne({email}).select('+password');
-        if (findUser) {
-            console.log("User is found");
-            
-            const correctPassword = await bcrypt.compare(password, findUser.password);
-            
-            if(correctPassword){
-                
-                const token = generateToken(findUser._id)
-                res.json({message: 'Login Sucessfull',
-                    token,
-                    user: {
-                        id: findUser._id,
-                        username: findUser.username,
-                        email: findUser.email
-                    }
-                })
-            }
-            else{
-                return res.status(401).json({message: 'Incorrect password'})
-            }
+        if (!findUser || !(await bcrypt.compare(password, findUser.password))) {
+            return res.status(401).json({message: 'Email or password is incorrect'});
         }
 
-        else{
-            
-            return res.status(401).json({message: 'User not found.'})
-        }
+        const token = generateToken(findUser._id);
+        return res.json({
+            message: 'Login successful',
+            token,
+            user: {
+                id: findUser._id,
+                username: findUser.username,
+                email: findUser.email
+            }
+        });
     } catch (error){
-        res.status(400).json({message: 'Error creating user', error: error.message})
+        console.error('Error logging in', error);
+        return res.status(500).json({message: 'Unable to log in'});
     }
 }

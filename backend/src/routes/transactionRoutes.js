@@ -1,11 +1,20 @@
-import express, { Router } from 'express'
-import { createTransaction, getTransaction } from '../controller/transactionController';
-import { authenticateToken } from '../controller/authController';
+import express from 'express';
+import { authenticateToken } from '../controller/authController.js';
+import {
+    createTransaction,
+    deleteTransaction,
+    getTransaction,
+    updateTransaction
+} from '../controller/transactionController.js';
 
 const router = express.Router();
 
-Router.post('/', authenticateToken, createTransaction);
-Router.get('/', authenticateToken, getTransaction);
+router.use(authenticateToken);
+router.route('/')
+    .get(getTransaction)
+    .post(createTransaction);
+router.route('/:id')
+    .patch(updateTransaction)
+    .delete(deleteTransaction);
 
 export default router;
-

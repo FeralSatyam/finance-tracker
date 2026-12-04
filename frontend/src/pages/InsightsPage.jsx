@@ -1,51 +1,69 @@
-// frontend/src/pages/InsightsPage.jsx
-import React, { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getDashboardData } from '../api/getDashboardData';
+import { getDashboardData } from '../api/getDashboardData.js';
+import { getAIInsights } from '../api/ai.js';
 
 const InsightsPage = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const [user] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      localStorage.removeItem('user');
+      return null;
+    }
+  });
+  const [data, setData] = useState({ balance: 0, income: 0, expense: 0, transaction: [] });
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    balance: 0,
-    income: 0,
-    expense: 0,
-    savings: 0
-  })
+  const [error, setError] = useState('');
+  const [aiInsights, setAiInsights] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const requestAIInsights = useCallback(async () => {
+    setAiLoading(true);
+    setAiError('');
+    try {
+      setAiInsights(await getAIInsights());
+    } catch (requestError) {
+      setAiError(requestError.response?.data?.message || 'Could not generate AI insights. Please try again.');
+    } finally {
+      setAiLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
+    if (!localStorage.getItem('token')) {
       navigate('/login');
       return;
     }
+    getDashboardData()
+      .then((result) => {
+        setData(result);
+      })
+      .catch((requestError) => {
+        setError(requestError.response?.data?.message || 'Could not load insights. Please try again.');
+      })
+      .finally(() => setLoading(false));
+  }, [navigate, requestAIInsights]);
 
-    const userData = localStorage.getItem('user');
-    if (userData) {
-      try {
-        setUser(JSON.parse(userData));
-      } catch (error) {
-        console.error("Error parsing user data", error);
+  const categories = useMemo(() => {
+    const spending = new Map();
+    for (const transaction of data.transaction || []) {
+      if (transaction.type === 'expense') {
+        const category = transaction.category || 'Other';
+        spending.set(category, (spending.get(category) || 0) + Number(transaction.amount));
       }
     }
+    return [...spending.entries()]
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((first, second) => second.amount - first.amount);
+  }, [data.transaction]);
 
-    const dashboardData = async() => {
-      const data = await getDashboardData();
-      setUser(data.user);
-      setStats({
-        balance: data.balance || 0,
-        income: data.income || 0,
-        expense: data.expense || 0,
-        savings: (data.income - data.expense) || 0
-      })
-    }
-
-    setLoading(false);
-    dashboardData();
-
-  }, [navigate]);
-
+  const savingsRate = data.income > 0
+    ? Math.max(0, ((data.income - data.expense) / data.income) * 100)
+    : 0;
+  const topCategory = categories[0];
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -53,237 +71,154 @@ const InsightsPage = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#FAFAFA] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-[#4F46E5] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <div className="text-[#4F46E5] text-lg">Loading insights...</div>
-        </div>
-      </div>
-    );
+    return <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-indigo-600">Preparing your insights...</div>;
   }
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
-      {/* Header / Navbar */}
-      <header className="bg-white border-b border-slate-200/80 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-[#4F46E5] rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-sm">K</span>
-              </div>
-              <span className="text-lg font-bold text-slate-900">Kosh</span>
-            </div>
-
-            {/* Navigation Links */}
-            <nav className="hidden md:flex items-center gap-8">
-              <Link to="/dashboard" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                Dashboard
-              </Link>
-              <Link to="/transactions" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                Transactions
-              </Link>
-              <Link to="/insights" className="text-sm font-medium text-[#4F46E5] border-b-2 border-[#4F46E5] pb-1">
-                Insights
-              </Link>
-              <Link to="/settings" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                Settings
-              </Link>
-            </nav>
-
-            {/* User Menu */}
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-[#4F46E5]/10 rounded-full flex items-center justify-center">
-                  <span className="text-[#4F46E5] font-semibold text-sm">
-                    {user?.username?.charAt(0).toUpperCase() || 'U'}
-                  </span>
-                </div>
-                <span className="hidden sm:block text-sm font-medium text-slate-700">
-                  {user?.username || 'User'}
-                </span>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="text-sm text-slate-500 hover:text-slate-700 transition-colors"
-              >
-                Logout
-              </button>
-            </div>
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link to="/dashboard" className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">K</span>
+            Kosh
+          </Link>
+          <nav className="hidden items-center gap-8 md:flex">
+            {[['Dashboard', '/dashboard'], ['Transactions', '/transactions'], ['Insights', '/insights'], ['Settings', '/settings']].map(([label, path]) => (
+              <Link key={path} to={path} className={`text-sm font-medium ${path === '/insights' ? 'text-indigo-600' : 'text-slate-600 hover:text-slate-900'}`}>{label}</Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm font-medium text-slate-700 sm:block">{user?.username || 'Account'}</span>
+            <button type="button" onClick={handleLogout} className="text-sm text-slate-500 hover:text-slate-800">Log out</button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Page Header */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-slate-900">Financial Insights</h1>
-          <p className="text-slate-500 mt-1">AI-powered analysis of your spending patterns and financial health.</p>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-7">
+          <h1 className="text-2xl font-bold text-slate-900">Your financial insights</h1>
+          <p className="mt-1 text-slate-500">A breakdown of your recorded spending, with optional Gemini-powered observations.</p>
         </div>
 
-        {/* Overview Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-slate-500">Total Income</span>
-              <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-              </svg>
-            </div>
-            <p className="text-2xl font-bold text-slate-900">{stats.income}</p>
-            <p className="text-xs text-emerald-600 mt-1">↑ 8.3% from last month</p>
-          </div>
+        {error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-slate-500">Total Expenses</span>
-              <svg className="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" />
-              </svg>
-            </div>
-            <p className="text-2xl font-bold text-slate-900">{stats.expense}</p>
-            <p className="text-xs text-rose-600 mt-1">↑ 3.7% from last month</p>
-          </div>
+        <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ['Total balance', data.balance, 'text-slate-900'],
+            ['Total income', data.income, 'text-emerald-600'],
+            ['Total expenses', data.expense, 'text-rose-600'],
+            ['Savings rate', savingsRate, 'text-indigo-600'],
+          ].map(([label, amount, color]) => (
+            <article key={label} className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+              <p className="text-sm text-slate-500">{label}</p>
+              <p className={`mt-2 text-2xl font-bold ${color}`}>
+                {label === 'Savings rate' ? `${Number(amount).toFixed(1)}%` : `$${Number(amount).toFixed(2)}`}
+              </p>
+            </article>
+          ))}
+        </section>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-slate-500">Savings Rate</span>
-              <svg className="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <p className="text-2xl font-bold text-slate-900">61.9%</p>
-            <p className="text-xs text-emerald-600 mt-1">↑ 5.2% from last month</p>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-slate-500">AI Confidence Score</span>
-              <svg className="w-5 h-5 text-[#4F46E5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-              </svg>
-            </div>
-            <p className="text-2xl font-bold text-slate-900">94%</p>
-            <p className="text-xs text-slate-500 mt-1">Based on 120+ transactions</p>
-          </div>
-        </div>
-
-        {/* AI Insights Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {/* Spending Pattern */}
-          <div className="bg-gradient-to-br from-[#4F46E5] to-[#7C3AED] rounded-xl shadow-sm p-6 text-white">
-            <div className="flex items-center gap-2 mb-4">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              <h3 className="text-lg font-semibold">AI Insight</h3>
-            </div>
-            <p className="text-sm text-white/90">Your food expenses are 15% higher than last month.</p>
-            <p className="text-xs text-white/60 mt-2">Consider meal planning to save more.</p>
-            <div className="mt-4 flex items-center gap-2">
-              <span className="bg-white/20 px-3 py-1 rounded-full text-xs font-medium">Actionable</span>
-              <span className="bg-white/20 px-3 py-1 rounded-full text-xs font-medium">High Priority</span>
-            </div>
-          </div>
-
-          {/* Savings Goal */}
-          <div className="bg-gradient-to-br from-[#0EA5E9] to-[#06B6D4] rounded-xl shadow-sm p-6 text-white">
-            <div className="flex items-center gap-2 mb-4">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v1m0-1V5m0 1v1m0 1v1m0 1v1" />
-              </svg>
-              <h3 className="text-lg font-semibold">Savings Goal</h3>
-            </div>
-            <p className="text-sm text-white/90">You're on track to save $5,300 this month.</p>
-            <p className="text-xs text-white/60 mt-2">That's 78% of your target!</p>
-            <div className="mt-4 bg-white/20 rounded-full h-2 w-full">
-              <div className="bg-white/40 rounded-full h-2 w-[78%]"></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Spending by Category */}
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100 mb-8">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-slate-900">Spending by Category</h2>
-            <span className="text-xs text-slate-500">Last 30 days</span>
-          </div>
-          <div className="space-y-4">
-            {[
-              { name: 'Food & Dining', amount: 850, percentage: 26, color: 'bg-[#4F46E5]' },
-              { name: 'Housing', amount: 1200, percentage: 37, color: 'bg-[#7C3AED]' },
-              { name: 'Transportation', amount: 320, percentage: 10, color: 'bg-[#0EA5E9]' },
-              { name: 'Entertainment', amount: 280, percentage: 9, color: 'bg-[#10B981]' },
-              { name: 'Shopping', amount: 340, percentage: 11, color: 'bg-[#F59E0B]' },
-              { name: 'Other', amount: 250.50, percentage: 7, color: 'bg-[#6B7280]' }
-            ].map((category, index) => (
-              <div key={index}>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-slate-600">{category.name}</span>
-                  <span className="font-medium text-slate-900">${category.amount.toFixed(2)}</span>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-2">
-                  <div 
-                    className={`${category.color} rounded-full h-2 transition-all duration-500`} 
-                    style={{ width: `${category.percentage}%` }}
-                  ></div>
-                </div>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <section className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm lg:col-span-2">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Spending by category</h2>
+                <p className="mt-1 text-xs text-slate-500">Based on your 100 most recent transactions.</p>
               </div>
-            ))}
-          </div>
+              <Link to="/transactions" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">Transactions →</Link>
+            </div>
+            {categories.length ? (
+              <div className="space-y-5">
+                {categories.map((category) => (
+                  <div key={category.name}>
+                    <div className="mb-1.5 flex justify-between text-sm">
+                      <span className="text-slate-600">{category.name}</span>
+                      <span className="font-medium text-slate-900">${category.amount.toFixed(2)}</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-indigo-600" style={{ width: `${Math.min(100, (category.amount / categories[0].amount) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl bg-slate-50 px-5 py-10 text-center">
+                <p className="font-medium text-slate-700">No spending data yet</p>
+                <p className="mt-1 text-sm text-slate-500">Add some expenses and your category breakdown will appear here.</p>
+                <Link to="/transactions" className="mt-4 inline-block text-sm font-semibold text-indigo-600">Add a transaction</Link>
+              </div>
+            )}
+          </section>
+
+          <aside className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-700 p-6 text-white">
+            <p className="text-sm font-medium text-indigo-100">Quick observation</p>
+            <h2 className="mt-3 text-xl font-bold">Your recorded activity</h2>
+            <p className="mt-3 text-sm leading-6 text-white/85">
+              {!data.transaction?.length
+                ? 'Start by recording income and expenses. Kosh will summarize the information you enter.'
+                : data.expense > data.income
+                  ? 'Your expenses are currently greater than your income in the recorded transactions. Check your recent activity for anything unexpected.'
+                  : topCategory
+                    ? `${topCategory.name} is your highest expense category in the recent transactions shown.`
+                    : 'You have recorded income, but no expenses yet.'}
+            </p>
+            <p className="mt-6 border-t border-white/20 pt-4 text-xs leading-5 text-indigo-100">
+              Summaries are calculated from your entries and are not investment or financial advice.
+            </p>
+          </aside>
         </div>
 
-        {/* Recent AI Alerts */}
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-slate-900">Recent AI Alerts</h2>
-            <button className="text-sm text-[#4F46E5] hover:text-[#4338CA] font-medium">
-              View All
-            </button>
-          </div>
-          <div className="space-y-3">
-            {[
-              { type: 'warning', message: 'Unusual spending detected in Entertainment category (+45% vs last month)', time: '2 hours ago' },
-              { type: 'success', message: 'You\'ve saved 15% more this month compared to last month!', time: '1 day ago' },
-              { type: 'info', message: 'Subscription renewals coming up: Netflix, Spotify, Cloud Storage', time: '3 days ago' }
-            ].map((alert, index) => (
-              <div key={index} className={`flex items-start gap-3 p-3 rounded-xl border ${
-                alert.type === 'warning' ? 'border-amber-200 bg-amber-50' :
-                alert.type === 'success' ? 'border-emerald-200 bg-emerald-50' :
-                'border-blue-200 bg-blue-50'
-              }`}>
-                <div className={`mt-0.5 ${
-                  alert.type === 'warning' ? 'text-amber-500' :
-                  alert.type === 'success' ? 'text-emerald-500' :
-                  'text-blue-500'
-                }`}>
-                  {alert.type === 'warning' && (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                  )}
-                  {alert.type === 'success' && (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  )}
-                  {alert.type === 'info' && (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm text-slate-700">{alert.message}</p>
-                  <p className="text-xs text-slate-400 mt-1">{alert.time}</p>
-                </div>
+        <section className="mt-6 rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold text-slate-900">AI spending insights</h2>
+                <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">Gemini</span>
               </div>
-            ))}
+              <p className="mt-1 text-sm text-slate-500">Generated from category and monthly totals only. Transaction descriptions are not sent.</p>
+            </div>
+            {data.transaction?.length > 0 && (
+              <button type="button" onClick={requestAIInsights} disabled={aiLoading} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                {aiLoading ? 'Generating...' : aiInsights ? 'Refresh insights' : 'Generate insights'}
+              </button>
+            )}
           </div>
-        </div>
+
+          {aiLoading && <p className="text-sm text-slate-500">Generating insights from your recent spending...</p>}
+          {aiError && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-rose-50 p-4 text-sm text-rose-700">
+              <span>{aiError}</span>
+              <button type="button" onClick={requestAIInsights} disabled={aiLoading} className="font-semibold underline">Try again</button>
+            </div>
+          )}
+          {!aiLoading && !aiError && aiInsights && (
+            <div className="space-y-5">
+              <p className="text-sm leading-6 text-slate-700">{aiInsights.summary}</p>
+              {aiInsights.observations?.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-900">What stands out</h3>
+                  <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+                    {aiInsights.observations.map((observation, index) => <li key={`${index}-${observation}`}>{observation}</li>)}
+                  </ul>
+                </div>
+              )}
+              {aiInsights.suggestions?.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-900">Budgeting ideas</h3>
+                  <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+                    {aiInsights.suggestions.map((suggestion, index) => <li key={`${index}-${suggestion}`}>{suggestion}</li>)}
+                  </ul>
+                </div>
+              )}
+              <p className="border-t border-slate-100 pt-4 text-xs leading-5 text-slate-400">
+                AI-generated content can be inaccurate and is for general information only—not financial or investment advice.
+              </p>
+            </div>
+          )}
+          {!aiLoading && !aiError && !aiInsights && !data.transaction?.length && (
+            <p className="text-sm text-slate-500">Add some transactions to generate personalized insights.</p>
+          )}
+        </section>
       </main>
     </div>
   );

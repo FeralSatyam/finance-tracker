@@ -1,16 +1,24 @@
 // frontend/src/pages/DashboardPage.jsx
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import { getDashboardData } from '../api/getDashboardData.js'
 import TransactionModal from '../components/TransactionModal.jsx'
-import { createTransaction, getTransaction } from '../api/transactions.js';
+import { createTransaction } from '../api/transactions.js';
 
 const DashboardPage = () => {
   const navigate = useNavigate();
 
-  const [user, setUser] = useState(null)
+  const [user] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch (error) {
+      console.error('Error parsing user data', error);
+      localStorage.removeItem('user');
+      return null;
+    }
+  });
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('');
   const [stats, setStats] = useState({
     balance: 0,
     income: 0,
@@ -29,35 +37,22 @@ const DashboardPage = () => {
       return;
     }
 
-    const userData = localStorage.getItem('user');
-    if (userData){
+    const fetchDashboardData = async () => {
       try{
-        setUser(JSON.parse(userData));
-      }
-      catch(error){
-        console.error("Error parsing user data", error);
-      }
-    }    
-
-    const fetchDashboardData = async (req, res) => {
-      try{
-        setLoading(true);
         const data = await getDashboardData();
 
         setStats({
           balance: data.balance || 0,
           income: data.income || 0,
           expense: data.expense || 0,
-          savings: (data.balance || 0) - (data.expense || 0)
+          savings: (data.income || 0) - (data.expense || 0)
         })
 
         setTrasaction(data.transaction || []);
-        // console.log("Dashboard transaction", data.transaction)
-        setLoading(false);
-
       }
       catch(error){
         console.error("Error fetching dashboard data", error);
+        setError(error.response?.data?.message || 'Could not load your financial data. Please try again.');
       }
       finally{
         setLoading(false);
@@ -66,7 +61,7 @@ const DashboardPage = () => {
 
     fetchDashboardData();
 
-  }, [])
+  }, [navigate])
 
 
   if (loading) {
@@ -98,39 +93,33 @@ const DashboardPage = () => {
   }
 
   const handleLogout = () => {
-    // Just a placeholder - implement logout later
-    console.log('Logout clicked');
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/login');
   };
 
   const refreshDashboardData = async() => {
     try{
-      setLoading(true);
-      setLoading(true);
         const data = await getDashboardData();
 
         setStats({
           balance: data.balance || 0,
           income: data.income || 0,
           expense: data.expense || 0,
-          savings: (data.balance || 0) - (data.expense || 0)
+          savings: (data.income || 0) - (data.expense || 0)
         })
 
         setTrasaction(data.transaction || []);
-        
-        setLoading(false);
 
     } 
     catch(e){
       console.error("Error refreshing data", e);
-      
+      setError(e.response?.data?.message || 'Could not refresh your financial data.');
     }
   }
 
   const handleSubmitTransaction = async(data) => {
-      const response = await createTransaction(data);
-      // console.log("Transaction created, dashboard")
-      handleCloseModal();
-
+      await createTransaction(data);
       await refreshDashboardData();
   }
 
@@ -196,6 +185,8 @@ const DashboardPage = () => {
           </h1>
           <p className="text-slate-500 mt-1">Here's your financial overview for this month.</p>
         </div>
+
+        {error && <div role="alert" className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -270,12 +261,12 @@ const DashboardPage = () => {
             </svg>
             <span className="font-medium">Add Expense</span>
           </button>
-          <button className="bg-white text-slate-700 rounded-xl p-4 hover:bg-slate-50 transition-all border border-slate-200 shadow-sm flex items-center justify-center gap-2">
+          <Link to="/insights" className="bg-white text-slate-700 rounded-xl p-4 hover:bg-slate-50 transition-all border border-slate-200 shadow-sm flex items-center justify-center gap-2">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span className="font-medium">AI Insights</span>
-          </button>
+          </Link>
         </div>
 
         {/* Recent Transactions & AI Insights Grid */}
@@ -284,14 +275,15 @@ const DashboardPage = () => {
           <div className="lg:col-span-2 bg-white rounded-xl shadow-sm p-6 border border-slate-100">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-lg font-semibold text-slate-900">Recent Transactions</h2>
-              <button className="text-sm text-[#4F46E5] hover:text-[#4338CA] font-medium">
+              <Link to="/transactions" className="text-sm text-[#4F46E5] hover:text-[#4338CA] font-medium">
                 View All →
-              </button>
+              </Link>
             </div>
 
             <div className="space-y-3">
+              {recentTransactions.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No transactions yet. Add income or an expense to get started.</p>}
               {recentTransactions.map((transaction) => (
-                <div key={transaction.id} className="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
+                <div key={transaction._id || transaction.id} className="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                       transaction.type === 'income' ? 'bg-emerald-50' : 'bg-rose-50'
@@ -307,11 +299,11 @@ const DashboardPage = () => {
                       )}
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-slate-900">{transaction.category}</p>
+                      <p className="text-sm font-medium text-slate-900">{transaction.description}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="text-xs text-slate-500">{transaction.category}</span>
                         <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                        <span className="text-xs text-slate-500">{transaction.date}</span>
+                      <span className="text-xs text-slate-500">{new Date(transaction.date).toLocaleDateString()}</span>
                       </div>
                     </div>
                   </div>
@@ -338,33 +330,40 @@ const DashboardPage = () => {
               <div className="bg-white/10 rounded-lg p-4 backdrop-blur-sm">
                 <p className="text-sm font-medium text-white/90">💡 Spending Pattern</p>
                 <p className="text-xs text-white/70 mt-1">
-                  Your food expenses are 15% higher than last month. Consider meal planning to save more.
+                  {transaction.length
+                    ? `You have tracked ${transaction.length} recent transactions. Review your category totals to spot where you can save.`
+                    : 'Add a few transactions to see a personalized summary of your spending.'}
                 </p>
               </div>
               
               <div className="bg-white/10 rounded-lg p-4 backdrop-blur-sm">
                 <p className="text-sm font-medium text-white/90">📊 Savings Goal</p>
                 <p className="text-xs text-white/70 mt-1">
-                  You're on track to save $5,300 this month. That's 78% of your target!
+                  {stats.income > 0
+                    ? `Your recorded net savings are $${stats.savings.toFixed(2)} across your transactions.`
+                    : 'Record your income and expenses to see your net savings.'}
                 </p>
               </div>
               
               <div className="bg-white/10 rounded-lg p-4 backdrop-blur-sm">
                 <p className="text-sm font-medium text-white/90">⚠️ Alert</p>
                 <p className="text-xs text-white/70 mt-1">
-                  Unusual spending detected in Entertainment category. Check your recent transactions.
+                  {stats.expense > stats.income
+                    ? 'Your recorded expenses are higher than your recorded income. Review recent transactions.'
+                    : 'Keep recording transactions to build a clearer picture of your spending.'}
                 </p>
               </div>
             </div>
 
-            <button className="w-full mt-4 bg-white/20 hover:bg-white/30 text-white text-sm font-medium py-2 rounded-lg transition-all">
+            <Link to="/insights" className="block w-full mt-4 bg-white/20 hover:bg-white/30 text-center text-white text-sm font-medium py-2 rounded-lg transition-all">
               Generate Full Report
-            </button>
+            </Link>
           </div>
         </div>
       </main>
 
       <TransactionModal
+        key={`${isModalOpen}-${modalType}`}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onSubmit={handleSubmitTransaction}

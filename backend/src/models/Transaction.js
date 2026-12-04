@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import User from "./User.js";
 
 const transactionSchema = new mongoose.Schema({
     userId: {
@@ -10,16 +9,22 @@ const transactionSchema = new mongoose.Schema({
     },
     amount: {
         type: Number,
-        required: true
+        required: true,
+        min: 0.01
     },
     description: {
-        type: String
+        type: String,
+        required: true,
+        trim: true
     },
     category: {
-        type: String
+        type: String,
+        default: 'Other',
+        trim: true
     },
     notes: {
-        type: String
+        type: String,
+        trim: true
     },
     type: {
         type: String,
@@ -31,7 +36,9 @@ const transactionSchema = new mongoose.Schema({
         default: Date.now,
         index: true
     }
-})
+}, { timestamps: true });
+
+transactionSchema.index({ userId: 1, date: -1 });
 
 const Transaction = mongoose.model('transaction', transactionSchema)
 export default Transaction

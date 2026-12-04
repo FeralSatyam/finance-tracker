@@ -1,19 +1,22 @@
 import User from '../models/User.js'
-import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
 
 export const registerUser = async (req, res) => {
     try{
-        const { username, email, password } = req.body;
-        
+        const username = req.body.username?.trim();
+        const email = req.body.email?.trim().toLowerCase();
+        const password = req.body.password;
+
         if (!username || !email || !password){
-            console.log("data not received");
-            return res.status(400).json({message: 'All fields required!'})
+            return res.status(400).json({message: 'Name, email, and password are required'});
+        }
+        if (password.length < 8) {
+            return res.status(400).json({message: 'Password must be at least 8 characters'});
         }
         
         const userExists = await User.findOne({email});
         if (userExists){
-            console.log("User already exists");
-            return res.status(409).json({message: 'User already exists!'})
+            return res.status(409).json({message: 'An account with this email already exists'});
         }
         
         const newUser = new User({
@@ -22,12 +25,23 @@ export const registerUser = async (req, res) => {
             password,
         })
         await newUser.save()
-        console.log("User created");
-        res.json({message: 'User created'})
-        
-        
+
+        const token = jwt.sign(
+            { userId: newUser._id },
+            process.env.JWT_SECRET,
+            { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+        );
+        return res.status(201).json({
+            message: 'Account created',
+            token,
+            user: { id: newUser._id, username: newUser.username, email: newUser.email }
+        });
     }
     catch(error){
-        res.status(400).json({message: 'Error creating user', error: error.message})
+        if (error.code === 11000) {
+            return res.status(409).json({message: 'An account with this email or name already exists'});
+        }
+        console.error('Error creating user', error);
+        return res.status(500).json({message: 'Unable to create account'});
     }
 }
